@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>People Power – Diagnóstico HR Avanzado</title>
+
+  <!-- ─── CSS de producción: Bootstrap 5.3 (sin compilador, CDN estable) ─── -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <!-- Chart.js estable -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ── Variables de marca ── */
+    :root {
+      --pp-dark:       #0f172a;
+      --pp-card:       #1e293b;
+      --pp-border:     #334155;
+      --pp-green:      #22c55e;
+      --pp-green-dark: #16a34a;
+      --pp-muted:      #94a3b8;
+      --pp-text:       #cbd5e1;
+    }
+
+    body {
+      background: var(--pp-dark);
+      color: var(--pp-text);
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Secciones del formulario ── */
+    .pp-section {
+      background: var(--pp-card);
+      border: 1px solid var(--pp-border);
+      border-radius: 1rem;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .pp-section-title { color: var(--pp-green); font-size: 1.25rem; font-weight: 700; margin-bottom: 1.25rem; }
+    .pp-item { border-bottom: 1px solid var(--pp-border); padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
+    .pp-item:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+    .pp-item-title { color: #fff; font-weight: 600; margin-bottom: .75rem; }
+
+    /* ── Tarjetas de nivel con tooltip ── */
+    .level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-bottom: .75rem; }
+    @media (max-width: 640px) { .level-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .level-card { position: relative; }
+    .level-card input[type="radio"] { position: absolute; opacity: 0; width: 0; height: 0; }
+    .level-card label {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 1.5px solid var(--pp-border); border-radius: .5rem;
+      padding: .6rem .4rem; cursor: pointer; text-align: center;
+      transition: background .15s, border-color .15s;
+      min-height: 72px;
+    }
+    .level-card label:hover { background: #273549; border-color: var(--pp-green); }
+    .level-card input:checked + label { background: var(--pp-green); border-color: var(--pp-green); color: #fff; }
+    .level-card input:checked + label .level-desc { color: #f0fdf4; }
+    .level-num { font-weight: 700; font-size: .85rem; }
+    .level-desc { font-size: .72rem; color: var(--pp-muted); margin-top: 2px; line-height: 1.3; }
+    .level-card input:checked + label .level-desc { color: #d1fae5; }
+
+    /* ── Tooltip de ejemplo ── */
+    .level-tooltip {
+      position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+      background: #0f1e33; border: 1px solid var(--pp-green);
+      color: #e2e8f0; font-size: .72rem; line-height: 1.45;
+      border-radius: .4rem; padding: .5rem .65rem;
+      width: 200px; z-index: 100;
+      opacity: 0; pointer-events: none;
+      transition: opacity .18s;
+      box-shadow: 0 4px 16px rgba(0,0,0,.5);
+    }
+    .level-tooltip::after {
+      content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+      border: 6px solid transparent; border-top-color: var(--pp-green);
+    }
+    .level-card:hover .level-tooltip { opacity: 1; }
+
+    /* ── Deep Dive ── */
+    .deep-dive {
+      background: rgba(34,197,94,.07);
+      border: 1px solid rgba(34,197,94,.25);
+      border-radius: .5rem; padding: 1rem; margin-top: .5rem;
+    }
+    .deep-dive-label { color: var(--pp-green); font-size: .8rem; font-weight: 600; margin-bottom: .5rem; }
+    .deep-dive ol { padding-left: 1.1rem; margin: 0 0 .75rem; }
+    .deep-dive ol li { font-size: .82rem; color: var(--pp-text); margin-bottom: .3rem; }
+    .deep-dive textarea {
+      width: 100%; background: #0f172a; color: #e2e8f0;
+      border: 1px solid var(--pp-border); border-radius: .4rem;
+      padding: .5rem .75rem; font-size: .82rem; resize: vertical;
+    }
+    .deep-dive textarea:focus { outline: none; border-color: var(--pp-green); }
+
+    /* ── Botones ── */
+    .btn-pp-primary {
+      background: var(--pp-green); color: #fff; border: none;
+      font-weight: 700; font-size: 1rem; padding: .75rem 2rem;
+      border-radius: .5rem; cursor: pointer; transition: background .15s, transform .1s;
+    }
+    .btn-pp-primary:hover { background: var(--pp-green-dark); transform: scale(1.03); }
+    .btn-pp-secondary {
+      background: #1e293b; color: #fff; border: 1px solid var(--pp-border);
+      font-weight: 600; padding: .6rem 1.5rem; border-radius: .5rem; cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-pp-secondary:hover { background: #273549; }
+
+    /* ── Dashboard de resultados ── */
+    #results-dashboard { display: none; margin-top: 3rem; }
+    .pp-results-card {
+      background: var(--pp-card); border: 1px solid var(--pp-border);
+      border-radius: 1rem; padding: 1.75rem; margin-bottom: 1.5rem;
+    }
+    .pp-results-title { color: #fff; font-size: 1.5rem; font-weight: 700; margin-bottom: 1.25rem; }
+
+    /* Plan columns */
+    .plan-col {
+      background: #162032; border: 1px solid var(--pp-border);
+      border-radius: .6rem; padding: 1rem;
+    }
+    .plan-col-title { color: var(--pp-green); font-size: .8rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em;
+      border-bottom: 1px solid var(--pp-border); padding-bottom: .5rem; margin-bottom: .6rem; }
+    .plan-col ul { padding-left: 1.1rem; margin: 0; }
+    .plan-col ul li { font-size: .82rem; color: var(--pp-text); margin-bottom: .35rem; }
+
+    /* ── Print ── */
+    @media print {
+      body { background: #fff !important; color: #1e293b !important; }
+      .no-print { display: none !important; }
+      .pp-section, .pp-results-card, .plan-col {
+        background: #fff !important; border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important; color: #1e293b !important;
+      }
+      .pp-section-title, .plan-col-title { color: #16a34a !important; }
+      .pp-results-title, .pp-item-title { color: #0f172a !important; }
+      #results-dashboard { display: block !important; }
+      .page-break { page-break-before: always; }
+      canvas { max-height: 320px !important; }
+      .deep-dive textarea, .level-card label { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div style="max-width:900px; margin:0 auto;">
+
+  <!-- HEADER -->
+  <header style="border-bottom:1px solid var(--pp-border); padding-bottom:1.25rem; margin-bottom:2rem;">
+    <h1 style="font-size:2rem; font-weight:800; color:#fff; margin:0;">
+      PEOPLE <span style="color:var(--pp-green);">POWER</span>
+    </h1>
+    <p style="color:var(--pp-muted); margin:.25rem 0 0;">Diagnóstico Sistémico de Personas &amp; Roadmap Estratégico</p>
+  </header>
+
+  <!-- FORMULARIO -->
+  <div id="diagnostic-form" class="no-print"></div>
+
+  <div class="no-print" style="text-align:center; margin:2rem 0;">
+    <button class="btn-pp-primary" onclick="generateReport()">
+      Generar Informe Ejecutivo →
+    </button>
+  </div>
+
+  <!-- DASHBOARD DE RESULTADOS -->
+  <div id="results-dashboard">
+    <div class="pp-results-card">
+      <div class="pp-results-title">Estado de Madurez Organizacional</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;">
+        <div>
+          <p style="color:#fff; font-weight:600; text-align:center; margin-bottom:.75rem;">Diagnóstico Multidimensional</p>
+          <canvas id="maturityChart"></canvas>
+        </div>
+        <div id="executive-summary" style="display:flex; flex-direction:column; justify-content:center;"></div>
+      </div>
+    </div>
+
+    <div class="pp-results-card page-break">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--pp-border); padding-bottom:1rem; margin-bottom:1.25rem;">
+        <span class="pp-results-title" style="margin:0;">Roadmap Estratégico</span>
+        <span style="font-size:.75rem; color:var(--pp-green); border:1px solid var(--pp-green); border-radius:.4rem; padding:.25rem .6rem;">Normativa Chilena</span>
+      </div>
+      <div id="action-plan" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem;"></div>
+    </div>
+
+    <div class="no-print" style="text-align:center; margin-top:1.5rem;">
+      <button class="btn-pp-secondary" onclick="window.print()">Exportar PDF (2 páginas)</button>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   DATA MODEL — fácil de reemplazar con un fetch() a tu API REST:
+   fetch('/api/assessment-config').then(r=>r.json()).then(data => init(data))
+   ═══════════════════════════════════════════════════════════════════ */
+const assessmentData = [
+  {
+    level: "Nivel 1: Higiene, Compliance y Eficiencia (Normativa Chilena)",
+    items: [
+      {
+        id: "q1", title: "Contratación y Jornada (Ley 40h)",
+        descriptors: ["Riesgo de Multas DT", "Manual y Atrasado", "Estandarizado y Cumple", "Auditable y 100% Digital"],
+        examples: [
+          "Contratos en papel, sin sistema; registro de asistencia inexistente o en planilla sin firma.",
+          "Se usa Word/Excel para contratos; el control de horas se lleva en cuadernos o WhatsApp.",
+          "Sistema de RRHH activo (ej. Buk, Softland); contratos digitales firmados con clave única.",
+          "Sistema integrado con biometría; alertas automáticas de horas extras y auditoría disponible en tiempo real para la DT."
+        ],
+        deepdive: [
+          "¿Cuántas horas al mes dedica el equipo de RRHH a tareas puramente administrativas que podría automatizar?",
+          "Si llegara una fiscalización de la Dirección del Trabajo mañana, ¿qué documentos no podríamos presentar de forma inmediata?",
+          "¿La carga administrativa actual nos impide dedicar tiempo a iniciativas de mayor valor estratégico?"
+        ]
+      },
+      {
+        id: "q2", title: "Prevención y Seguridad (Ley Karin)",
+        descriptors: ["Alta exposición legal", "Cumplimiento básico", "Cultura preventiva", "Seguridad psicológica sistémica"],
+        examples: [
+          "Sin protocolo de denuncia visible; no hay canal formal y los líderes no han sido capacitados.",
+          "El protocolo existe en papel y está publicado, pero los colaboradores no saben cómo activarlo.",
+          "Canal de denuncia activo, capacitaciones anuales, comité de convivencia funcionando.",
+          "Encuestas de clima trimestrales; el índice de seguridad psicológica se reporta a la gerencia y genera planes de acción."
+        ],
+        deepdive: [
+          "¿Cuántos colaboradores podrían identificar hoy el canal de denuncia de la Ley Karin sin buscarlo en Google?",
+          "¿Los líderes de equipo sienten que tienen las herramientas para prevenir situaciones de acoso antes de que escalen?",
+          "¿La cultura interna realmente protege al denunciante, o existe un temor no dicho a represalias?"
+        ]
+      },
+      {
+        id: "q3", title: "Administración y Leyes Sociales",
+        descriptors: ["Errores financieros recurrentes", "Dependiente de Excel", "Sistema integrado", "Autoservicio y cero fricción"],
+        examples: [
+          "Liquidaciones calculadas a mano con errores frecuentes; reliquidaciones manuales y quejas de colaboradores.",
+          "Excel centralizado en una persona clave; si esa persona falta, el proceso se detiene.",
+          "Software de remuneraciones conectado a AFP/Fonasa; liquidaciones generadas automáticamente.",
+          "Portal self-service activo: el colaborador descarga su liquidación, solicita vacaciones y revisa su saldo sin intermediarios."
+        ],
+        deepdive: [
+          "¿Con qué frecuencia se realizan reliquidaciones por errores en el cálculo de remuneraciones?",
+          "¿Cuánto tiempo tarda hoy un colaborador en obtener respuesta a una consulta de RRHH sobre sus beneficios o vacaciones?",
+          "¿Existe una persona 'cuello de botella' en el proceso de administración de personas cuya ausencia paralizaría operaciones?"
+        ]
+      }
+    ]
+  },
+  {
+    level: "Nivel 2: Gestión del Talento y Experiencia (Operacional)",
+    items: [
+      {
+        id: "q4", title: "Reclutamiento y Selección",
+        descriptors: ["Selección reactiva", "Proceso transaccional", "Atracción por competencias", "Screening predictivo con IA"],
+        examples: [
+          "Se publica en Yapo/Indeed cuando hay urgencia; selecciona el jefe directo sin criterios definidos.",
+          "Hay una entrevista estructurada básica, pero sin scoring ni criterios de competencias documentados.",
+          "Proceso con etapas definidas, entrevista por competencias, prueba técnica y scoring comparativo.",
+          "ATS con IA que filtra CVs según fit cultural y técnico; predicción de permanencia basada en datos históricos."
+        ],
+        deepdive: [
+          "¿Podemos demostrar que nuestras últimas 10 contrataciones se basaron en criterios objetivos y no en simpatía del entrevistador?",
+          "¿Cuánto nos cuesta en tiempo y dinero una contratación fallida en los primeros 6 meses?",
+          "¿Existe un perfil de éxito documentado para los roles clave, con datos de quienes han performado mejor?"
+        ]
+      },
+      {
+        id: "q5", title: "Onboarding Inmersivo",
+        descriptors: ["Inexistente", "Solo orientación legal", "Programa de 90 días", "Aceleración predictiva de ROI"],
+        examples: [
+          "El nuevo colaborador llega y nadie lo espera; aprende 'viendo' a un colega durante semanas.",
+          "Primer día: firma contrato, recibe reglamento, presentación de 30 minutos y a trabajar.",
+          "Plan de onboarding de 90 días con objetivos por semana, buddy asignado y check-ins con RRHH.",
+          "Ruta de aprendizaje digital personalizada; seguimiento de métricas de productividad desde semana 1; alerta si el colaborador está en riesgo de rotación temprana."
+        ],
+        deepdive: [
+          "¿Cuántas semanas tarda promedio un nuevo colaborador en alcanzar el 80% de productividad esperada para su rol?",
+          "¿El proceso de onboarding transmite efectivamente la cultura y los estándares de servicio que exigimos?",
+          "¿Tenemos datos sobre la correlación entre la calidad del onboarding y la rotación en los primeros 6 meses?"
+        ]
+      },
+      {
+        id: "q6", title: "Desempeño y Compensaciones",
+        descriptors: ["Pago por antigüedad", "Sin métricas claras", "Bandas salariales y Metas", "Equidad interna automatizada"],
+        examples: [
+          "Los sueldos se negocian individualmente sin referencia; el más hábil para negociar gana más que el más productivo.",
+          "Existe una evaluación de desempeño anual, pero los resultados no están conectados a las compensaciones.",
+          "Bandas salariales definidas por nivel y mercado; KPIs individuales alineados a objetivos del área.",
+          "Dashboard de equidad salarial en tiempo real; simulador de impacto de ajuste; alertas de fuga de talento clave."
+        ],
+        deepdive: [
+          "¿Podemos identificar hoy cuáles son los 5 colaboradores con mayor riesgo de irse a la competencia en los próximos 3 meses?",
+          "¿Nuestras bandas salariales están actualizadas con estudios de mercado del último año para los roles críticos?",
+          "¿Los líderes tienen claridad sobre qué comportamientos y resultados llevan a un aumento de sueldo o una promoción?"
+        ]
+      }
+    ]
+  },
+  {
+    level: "Nivel 3: Cultura, Estrategia y People Analytics (Estratégico)",
+    items: [
+      {
+        id: "q7", title: "Alineación Estratégica de Personas",
+        descriptors: ["RRHH aislado del negocio", "Soporte táctico", "Socio del negocio", "Impulsor de valor al cliente"],
+        examples: [
+          "RRHH opera en silos; la gerencia consulta a RRHH solo para temas legales o disciplinarios.",
+          "RRHH está en reuniones de equipo pero no propone iniciativas; ejecuta lo que le piden.",
+          "El Director de Personas participa en el comité de estrategia; las iniciativas HR tienen métricas de negocio.",
+          "Cada decisión de personas tiene un KPI de impacto al cliente/paciente medible; HR lidera la agenda de transformación cultural."
+        ],
+        deepdive: [
+          "¿Las iniciativas de personas que ejecutamos hoy tienen métricas de impacto en el negocio o solo en indicadores internos de RRHH?",
+          "¿La Gerencia General considera al área de Personas como un generador de ventaja competitiva o como un costo necesario?",
+          "¿Podemos trazar una línea directa entre la cultura organizacional que estamos construyendo y la experiencia que vive nuestro cliente?"
+        ]
+      },
+      {
+        id: "q8", title: "Desarrollo de Liderazgo y Sucesión",
+        descriptors: ["Micro-management generalizado", "Capacitación aislada", "Líderes como Coaches", "Red de talentos dinámica"],
+        examples: [
+          "Los jefes toman todas las decisiones; los equipos no tienen autonomía; rotación alta por liderazgo tóxico.",
+          "Se realizan talleres de liderazgo esporádicos sin seguimiento ni transferencia al trabajo diario.",
+          "Cada líder tiene un IDC (Plan de Desarrollo Individual) y es evaluado por el engagement de su equipo.",
+          "Cuadros de sucesión dinámicos actualizados cada trimestre; simulador de 'qué pasa si X se va' disponible para la gerencia."
+        ],
+        deepdive: [
+          "¿Nuestros líderes son reconocidos y medidos por su capacidad de desarrollar talento, o solo por el cumplimiento de metas operativas?",
+          "Si mañana el 20% de los líderes clave renunciara, ¿tenemos identificados y preparados a sus sucesores internos?",
+          "¿Los colaboradores sienten que sus jefes directos invierten en su desarrollo o los ven principalmente como recursos para cumplir metas?"
+        ]
+      },
+      {
+        id: "q9", title: "People Analytics e IA",
+        descriptors: ["Gestión a ciegas", "Reportes históricos", "Dashboards en tiempo real", "Modelos prescriptivos con IA"],
+        examples: [
+          "No existe ningún reporte de RRHH; las decisiones se toman por intuición o por quien grita más fuerte.",
+          "Hay reportes mensuales de ausentismo y rotación, pero llegan tarde y no generan acción.",
+          "Dashboard de HR con indicadores en vivo: headcount, rotación, ausentismo, clima por área.",
+          "Modelo de IA que predice qué colaboradores están en riesgo de renuncia en los próximos 60 días y recomienda acciones preventivas."
+        ],
+        deepdive: [
+          "¿En nuestra última reunión de liderazgo, cuántas decisiones sobre personas se tomaron con datos y cuántas con percepción?",
+          "¿Sabemos cuánto nos cuesta anualmente la rotación no deseada, incluyendo costos ocultos de reemplazo y pérdida de conocimiento?",
+          "¿Qué señales tempranas de desengagement estamos midiendo hoy que nos permitan actuar antes de que un colaborador clave renuncie?"
+        ]
+      }
+    ]
+  }
+];
+
+/* ═══════════════════════════════════════════════════════════════════
+   STATE — estructura pensada para serializar a JSON y enviar a API:
+   POST /api/assessments  { clientId, completedAt, responses: state }
+   ═══════════════════════════════════════════════════════════════════ */
+const state = {};
+
+/* ── Render del formulario ── */
+function init(data) {
+  const form = document.getElementById('diagnostic-form');
+  form.innerHTML = '';
+
+  data.forEach(section => {
+    const sec = document.createElement('div');
+    sec.className = 'pp-section';
+    sec.innerHTML = `<div class="pp-section-title">${section.level}</div>`;
+
+    section.items.forEach(item => {
+      state[item.id] = { score: 0, comment: '', section: section.level, title: item.title };
+
+      const levelsHTML = item.descriptors.map((desc, i) => `
+        <div class="level-card">
+          <input type="radio" name="${item.id}" id="${item.id}_${i+1}" value="${i+1}"
+            onchange="updateScore('${item.id}', ${i+1})">
+          <label for="${item.id}_${i+1}">
+            <span class="level-num">Nivel ${i+1}</span>
+            <span class="level-desc">${desc}</span>
+          </label>
+          <div class="level-tooltip">
+            <strong style="color:var(--pp-green);">Ejemplo Nivel ${i+1}:</strong><br>
+            ${item.examples[i]}
+          </div>
+        </div>
+      `).join('');
+
+      const questionsHTML = item.deepdive.map((q, i) => `<li>${q}</li>`).join('');
+
+      const itemDiv = document.createElement('div');
+      itemDiv.className = 'pp-item';
+      itemDiv.innerHTML = `
+        <div class="pp-item-title">${item.title}</div>
+        <div class="level-grid">${levelsHTML}</div>
+        <div class="deep-dive">
+          <div class="deep-dive-label">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" style="vertical-align:middle; margin-right:4px;">
+              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+            </svg>
+            Preguntas de diagnóstico profundo
+          </div>
+          <ol>${questionsHTML}</ol>
+          <textarea rows="2" placeholder="Registra dolores, evidencias o contexto relevante para el diagnóstico…"
+            onchange="updateComment('${item.id}', this.value)"></textarea>
+        </div>
+      `;
+      sec.appendChild(itemDiv);
+    });
+    form.appendChild(sec);
+  });
+}
+
+init(assessmentData);
+
+/* ── Actualización de estado ── */
+function updateScore(id, val) { state[id].score = parseInt(val); }
+function updateComment(id, val) { state[id].comment = val; }
+
+/* ── Promedio por sección ── */
+function avg(sectionLevel) {
+  const ids = assessmentData.find(s => s.level === sectionLevel).items.map(i => i.id);
+  return ids.reduce((a, id) => a + state[id].score, 0) / ids.length;
+}
+
+/* ── Generación del reporte ── */
+let chartInstance = null;
+
+function generateReport() {
+  const missing = Object.keys(state).filter(k => state[k].score === 0);
+  if (missing.length) {
+    alert('Para un diagnóstico preciso, evalúa todos los ítems antes de generar el reporte.');
+    return;
+  }
+
+  const l1 = avg("Nivel 1: Higiene, Compliance y Eficiencia (Normativa Chilena)");
+  const l2 = avg("Nivel 2: Gestión del Talento y Experiencia (Operacional)");
+  const l3 = avg("Nivel 3: Cultura, Estrategia y People Analytics (Estratégico)");
+
+  renderChart([l1, l2, l3]);
+  renderSummary(l1, l2, l3);
+  renderPlan(l1, l2, l3);
+
+  const dash = document.getElementById('results-dashboard');
+  dash.style.display = 'block';
+  dash.scrollIntoView({ behavior: 'smooth' });
+
+  /* ── HOOK DE API: envía los resultados a tu backend ──
+     Descomenta y ajusta el endpoint cuando conectes la BD:
+
+  fetch('/api/assessments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      completedAt: new Date().toISOString(),
+      scores: { l1, l2, l3 },
+      responses: state
+    })
+  });
+  ─────────────────────────────────────────────────── */
+}
+
+/* ── Radar chart ── */
+function renderChart(data) {
+  const ctx = document.getElementById('maturityChart').getContext('2d');
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'radar',
+    data: {
+      labels: ['Compliance (L1)', 'Talento (L2)', 'Estrategia (L3)'],
+      datasets: [{
+        label: 'Madurez',
+        data,
+        backgroundColor: 'rgba(34,197,94,.18)',
+        borderColor: '#22c55e',
+        pointBackgroundColor: '#fff',
+        pointBorderColor: '#22c55e',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      scales: {
+        r: {
+          min: 0, max: 4, ticks: { stepSize: 1, color: '#94a3b8', backdropColor: 'transparent' },
+          angleLines: { color: 'rgba(148,163,184,.25)' },
+          grid: { color: 'rgba(148,163,184,.25)' },
+          pointLabels: { color: '#64748b', font: { size: 12, weight: 'bold' } }
+        }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+/* ── Resumen ejecutivo ── */
+function renderSummary(l1, l2, l3) {
+  const div = document.getElementById('executive-summary');
+  const global = ((l1+l2+l3)/3).toFixed(1);
+
+  const rows = [
+    { score: l1, ok: '✅ Fundación Sólida: Operación administrativa auditable.', warn: '⚠️ Riesgo Estructural: Exposición a multas (Ley 40h/Karin) y costos ocultos de ineficiencia.' },
+    { score: l2, ok: '✅ Gestión de Talento: Procesos operativos en buen nivel.', warn: '⚠️ Brecha de Talento: Decisiones de personas sin evidencia. Riesgo de rotación temprana y sobrepago.' },
+    { score: l3, ok: '✅ Posicionamiento Estratégico: HR opera como socio del negocio.', warn: '⚠️ Desconexión Estratégica: HR no impacta aún el valor entregado al cliente ni usa analítica predictiva.' }
+  ];
+
+  div.innerHTML = `
+    <p style="margin-bottom:.75rem;">El diagnóstico revela la capacidad actual de Personas para sostener el crecimiento organizacional.</p>
+    ${rows.map(r => `<p style="color:${r.score>=2.5?'#22c55e':'#f87171'}; font-weight:600; margin:.4rem 0;">${r.score>=2.5?r.ok:r.warn}</p>`).join('')}
+    <div style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--pp-border);">
+      <p style="font-size:1.4rem; font-weight:800; color:#fff;">
+        Índice de Madurez Global: <span style="color:var(--pp-green);">${global}/4.0</span>
+      </p>
+    </div>
+  `;
+}
+
+/* ── Plan de acción ── */
+function renderPlan(l1, l2, l3) {
+  document.getElementById('action-plan').innerHTML = [
+    planCol("Fase 1: Control (M1–M3)",    l1<2.5?"Crítica":"Baja",       "#f87171", ["Auditoría compliance Ley Karin y 40h.", "Estandarizar matriz de rentas vs. mercado.", "Automatizar licencias y finiquitos."]),
+    planCol("Fase 2: Estructura (M4–M6)", l2<3  ?"Alta"  :"Media",      "#fbbf24", ["Onboarding inmersivo de 90 días.", "Modelo de desempeño basado en OKRs.", "Formación en entrevistas por competencias."]),
+    planCol("Fase 3: Expansión (M7–M12)", l3<3.5?"Estratégica":"Continua","#60a5fa",["IA predictiva para screening de CVs.", "Cuadros de sucesión para roles clave.", "Transición a modelo HR Business Partner."])
+  ].join('');
+}
+
+function planCol(title, urgency, color, bullets) {
+  return `
+  <div class="plan-col">
+    <div class="plan-col-title">${title}</div>
+    <p style="font-size:.75rem; color:var(--pp-muted); margin-bottom:.6rem;">
+      Prioridad: <strong style="color:${color};">${urgency}</strong>
+    </p>
+    <ul>${bullets.map(b=>`<li>${b}</li>`).join('')}</ul>
+  </div>`;
+}
+</script>
+</body>
+</html>
